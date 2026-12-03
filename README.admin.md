@@ -72,3 +72,12 @@ The login page supports six-digit codes from an authenticator app. Enabling it a
 4. Redeploy production, then sign in through an incognito window with your password followed by an authenticator code. If you also use an isolated preview, use separate setup keys there.
 
 If an admin loses their device, the Cloudflare account owner can generate a new key, update that admin's entry in the secret, and redeploy. Rotating the key invalidates that admin's earlier sessions. Keep the Cloudflare owner account protected with its own two-step verification.
+
+
+## What’s happening tickets
+
+In **Upcoming events**, add or edit an event. Enter its name, date, time, venue and registration link. Under **What’s happening ticket**, upload a poster, enter the price in rupees (0 for a free event), add a description and turn on **Show this ticket**. The slider has its own switch.
+
+Use the **What’s happening** switch above the event list to hide or show the whole section. Saved tickets and posters are kept when hidden. A ticket disappears at its event start time. The section appears between the logo slider and **Everything Spectra** whenever there is an open ticket.
+
+Apply migration `0011_homepage_registration_tickets.sql` to the production D1 database before deploying this code. Run `npm run db:migrate:remote` from the branch containing the migration. Apply it separately to any isolated preview database you use.

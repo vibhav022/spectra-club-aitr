@@ -4,6 +4,7 @@ import { readSession } from "../lib/auth";
 import { HttpError, notFound } from "../lib/http";
 import { signedMediaUrl } from "../lib/imagekit";
 import { publicGalleryItem, TYPES } from "../lib/media";
+import { publicTicket } from "../lib/registration";
 
 export const media = new Hono<AppEnv>();
 
@@ -17,6 +18,7 @@ media.on(["GET", "HEAD"], "/:purpose/:year/:month/:file", async (c) => {
         OR EXISTS (SELECT 1 FROM gallery_items g LEFT JOIN site_events e ON e.id = g.event_id
           WHERE (g.media_id = m.id OR g.thumb_media_id = m.id) AND ${publicGalleryItem})
         OR EXISTS (SELECT 1 FROM site_events WHERE (poster_media_id = m.id OR video_media_id = m.id) AND visible = 1)
+        OR EXISTS (SELECT 1 FROM upcoming_events u WHERE u.ticket_poster_media_id = m.id AND ${publicTicket})
       ) AS is_public
     FROM media m WHERE m.object_key = ? AND m.status = 'ready'
   `).bind(key).first<{ content_type: string; is_public: number }>();

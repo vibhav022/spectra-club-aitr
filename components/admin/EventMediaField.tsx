@@ -18,6 +18,7 @@ interface EventMediaFieldProps {
   url: string | null;
   onChange: (media: { id: string | null; url: string | null }) => void;
   label?: string;
+  onUploadingChange?: (uploading: boolean) => void;
 }
 
 const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
@@ -28,6 +29,7 @@ export function EventMediaField({
   url,
   onChange,
   label,
+  onUploadingChange,
 }: EventMediaFieldProps) {
   const input = useRef<HTMLInputElement>(null);
   const [progress, setProgress] = useState<number | null>(null);
@@ -64,6 +66,7 @@ export function EventMediaField({
     }
 
     setProgress(0);
+    onUploadingChange?.(true);
 
     try {
       const uploaded = await uploadFile(
@@ -83,6 +86,7 @@ export function EventMediaField({
       );
     } finally {
       setProgress(null);
+      onUploadingChange?.(false);
       if (input.current) input.current.value = "";
     }
   };
