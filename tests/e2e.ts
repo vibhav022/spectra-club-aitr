@@ -227,6 +227,49 @@ await test("upcoming events: create, list publicly, hide", async () => {
   eq((await call("/api/public/next-events")).data.events.length, 0);
 });
 
+await test("homepage tickets can be published, hidden individually or as a section, and edited", async () => {
+  const publicPath = "/api/public/registration-tickets";
+  const adminPath = "/api/admin/events";
+  const sectionPath = `${adminPath}/ticket-section`;
+  const poster = await upload(cookie, PNG, "image/png");
+  const details = {
+    title: "Build Night", date: "2099-01-20", time: "17:30", venue: "AITR Campus",
+    visible: false, ticketVisible: true, ticketDescription: "A hands-on hackathon",
+    ticketPricePaise: 19900, registrationUrl: "https://example.com/register",
+  };
+  eq((await call(adminPath, { method: "POST", cookie, json: details })).data.error.code, "incomplete_ticket");
+  const published = { ...details, ticketPosterMediaId: poster.id };
+  const created = await call(adminPath, { method: "POST", cookie, json: published });
+  eq(created.status, 201);
+  const id = created.data.item.id;
+  eq((await call(publicPath)).data.items, [{
+    id, title: details.title, date: details.date, time: details.time, venue: details.venue,
+    description: details.ticketDescription, registrationUrl: details.registrationUrl,
+    pricePaise: 19900, poster: poster.url,
+  }]);
+  eq((await call("/api/public/next-events")).data.events.length, 0, "slider stays hidden");
+  eq((await call(poster.url)).status, 200, "published poster is public");
+  eq((await call(sectionPath, { method: "PATCH", json: { visible: false } })).status, 401);
+  eq((await call(sectionPath, { method: "PATCH", cookie, json: { visible: false } })).status, 200);
+  eq((await call(adminPath, { cookie })).data.ticketSectionVisible, false);
+  eq((await call(publicPath)).data.items, []);
+  eq((await call(poster.url)).status, 404, "hidden section also hides the poster");
+  eq((await call(poster.url, { cookie })).status, 200, "admin can still preview");
+  eq((await call(sectionPath, { method: "PATCH", cookie, json: { visible: true } })).status, 200);
+  eq((await call(publicPath)).data.items.length, 1, "section visibility toggle preserves the ticket");
+  const path = `${adminPath}/${id}`;
+  eq((await call(path, { method: "PATCH", cookie, json: { ...published, ticketVisible: false } })).status, 200);
+  eq((await call(publicPath)).data.items, []);
+  eq((await call(poster.url)).status, 404, "hidden ticket poster is private");
+  eq((await call(path, { method: "PATCH", cookie, json: { ...published, ticketPricePaise: 0 } })).status, 200);
+  eq((await call(publicPath)).data.items[0].pricePaise, 0);
+  eq((await call(path, { method: "PATCH", cookie, json: { ...published, date: "2020-01-20" } })).status, 200);
+  eq((await call(publicPath)).data.items, [], "registration stops when the event starts");
+  eq((await call(poster.url)).status, 404);
+  eq((await call(path, { method: "DELETE", cookie })).status, 200);
+  ok(!files.has(poster.fileId), "deleting the event removes its poster");
+});
+
 await test("opportunistic cleanup removes abandoned pending uploads and never-attached files, keeps attached ones", async () => {
   const keepRec = await upload(cookie, PNG, "image/png"); // attach to a faculty member so it must survive
   const fac = await call("/api/admin/faculty", { method: "POST", cookie, json: { name: "Dr. Rao", designation: "HOD", photoMediaId: keepRec.id } }); eq(fac.status, 201);

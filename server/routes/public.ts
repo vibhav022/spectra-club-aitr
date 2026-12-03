@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import type { AppEnv } from "../env";
 import { mediaUrl, publicGalleryItem } from "../lib/media";
 import { listEvents, shape as eventShape } from "./event";
+import { publicTicket } from "../lib/registration";
 import { team } from "./team";
 import { faculty } from "./faculty";
 import { SELECT as GALLERY_SELECT, shape as galleryShape } from "./gallery";
@@ -59,6 +60,24 @@ publicApi.get("/gallery", async (c) => {
     }),
   });
 });
+publicApi.get("/registration-tickets", async (c) => {
+  const { results } = await c.env.DB.prepare(`
+    SELECT u.id, u.title, u.event_date, u.start_time, u.venue, u.ticket_description,
+      u.registration_url, u.ticket_price_paise, m.object_key AS poster_key
+    FROM upcoming_events u JOIN media m ON m.id = u.ticket_poster_media_id AND m.status = 'ready'
+    WHERE ${publicTicket}
+    ORDER BY u.event_date, u.start_time, u.created_at
+  `).all<{
+    id: string; title: string; event_date: string; start_time: string; venue: string | null;
+    ticket_description: string | null; registration_url: string; ticket_price_paise: number; poster_key: string;
+  }>();
+  return c.json({ items: results.map((r) => ({
+    id: r.id, title: r.title, date: r.event_date, time: r.start_time, venue: r.venue,
+    description: r.ticket_description, registrationUrl: r.registration_url,
+    pricePaise: r.ticket_price_paise, poster: mediaUrl(r.poster_key),
+  })) });
+});
+
 /** Visible upcoming events, soonest first. An event drops off 24 h after it starts (same rule as the website card). */
 publicApi.get("/next-events", async (c) => {
   const cutoff = Date.now() - 864e5;

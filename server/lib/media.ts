@@ -42,7 +42,10 @@ export async function assertAttachable(env: Env, mediaId: string, kind: "image" 
   const used = await env.DB.prepare(
     `SELECT 1 AS x FROM team_members WHERE photo_media_id = ?1 AND NOT (?2 = 'team_members' AND id = ?3)
      UNION ALL SELECT 1 FROM faculty WHERE photo_media_id = ?1 AND NOT (?2 = 'faculty' AND id = ?3)
-     UNION ALL SELECT 1 FROM gallery_items WHERE (media_id = ?1 OR thumb_media_id = ?1) AND NOT (?2 = 'gallery_items' AND id = ?3) UNION ALL SELECT 1 FROM site_events WHERE (poster_media_id = ?1 OR video_media_id = ?1) AND NOT (?2 = 'site_events' AND id = ?3) LIMIT 1`,
+     UNION ALL SELECT 1 FROM gallery_items WHERE (media_id = ?1 OR thumb_media_id = ?1) AND NOT (?2 = 'gallery_items' AND id = ?3)
+     UNION ALL SELECT 1 FROM site_events WHERE (poster_media_id = ?1 OR video_media_id = ?1) AND NOT (?2 = 'site_events' AND id = ?3)
+     UNION ALL SELECT 1 FROM upcoming_events WHERE ticket_poster_media_id = ?1 AND NOT (?2 = 'upcoming_events' AND id = ?3)
+     LIMIT 1`,
   ).bind(mediaId, exceptTable ?? "", exceptId ?? "").first();
   if (used) throw new HttpError(409, "media_in_use", "That file is already used by another record.");
 }
@@ -67,7 +70,8 @@ export async function purgeMedia(env: Env, ids: (string | null | undefined)[]) {
      AND NOT EXISTS (SELECT 1 FROM team_members t WHERE t.photo_media_id = media.id)
      AND NOT EXISTS (SELECT 1 FROM faculty f WHERE f.photo_media_id = media.id)
      AND NOT EXISTS (SELECT 1 FROM gallery_items g WHERE g.media_id = media.id OR g.thumb_media_id = media.id)
-     AND NOT EXISTS (SELECT 1 FROM site_events e WHERE e.poster_media_id = media.id OR e.video_media_id = media.id)`
+     AND NOT EXISTS (SELECT 1 FROM site_events e WHERE e.poster_media_id = media.id OR e.video_media_id = media.id)
+     AND NOT EXISTS (SELECT 1 FROM upcoming_events u WHERE u.ticket_poster_media_id = media.id)`
   ).bind(nowSec(), ...list).run();
 
   const rows = (
@@ -77,7 +81,8 @@ export async function purgeMedia(env: Env, ids: (string | null | undefined)[]) {
        AND NOT EXISTS (SELECT 1 FROM team_members t WHERE t.photo_media_id = media.id)
        AND NOT EXISTS (SELECT 1 FROM faculty f WHERE f.photo_media_id = media.id)
        AND NOT EXISTS (SELECT 1 FROM gallery_items g WHERE g.media_id = media.id OR g.thumb_media_id = media.id)
-       AND NOT EXISTS (SELECT 1 FROM site_events e WHERE e.poster_media_id = media.id OR e.video_media_id = media.id)`
+       AND NOT EXISTS (SELECT 1 FROM site_events e WHERE e.poster_media_id = media.id OR e.video_media_id = media.id)
+       AND NOT EXISTS (SELECT 1 FROM upcoming_events u WHERE u.ticket_poster_media_id = media.id)`
     ).bind(...list).all<{
       id: string;
       object_key: string;
@@ -121,7 +126,8 @@ export async function cleanupMedia(env: Env) {
      AND NOT EXISTS (SELECT 1 FROM team_members t WHERE t.photo_media_id = media.id)
      AND NOT EXISTS (SELECT 1 FROM faculty f WHERE f.photo_media_id = media.id)
      AND NOT EXISTS (SELECT 1 FROM gallery_items g WHERE g.media_id = media.id OR g.thumb_media_id = media.id)
-     AND NOT EXISTS (SELECT 1 FROM site_events e WHERE e.poster_media_id = media.id OR e.video_media_id = media.id)`
+     AND NOT EXISTS (SELECT 1 FROM site_events e WHERE e.poster_media_id = media.id OR e.video_media_id = media.id)
+     AND NOT EXISTS (SELECT 1 FROM upcoming_events u WHERE u.ticket_poster_media_id = media.id)`
   ).bind(now - 2 * 3600, now - 6 * 3600).all<{ id: string }>();
 
   await purgeMedia(env, stale.results.map((r) => r.id));
